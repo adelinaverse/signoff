@@ -8,6 +8,7 @@ import { createServiceClient } from './supabase/server';
 import { digestHtml, sendEmail, SITE_URL, APP_NAME } from './email';
 import { checkPlatform, PLATFORMS } from './platforms';
 import { formatPlanned, localInputToUtc } from './time';
+import { parseGroups, parseTags } from './hashtags';
 import type { Decision, MediaItem, MemberRole, Platform, PlatformVersion, Post, VersionSnapshot } from './types';
 
 type Result = { error?: string; ok?: string };
@@ -106,6 +107,21 @@ export async function resetAccessLink(workspaceId: string, email: string) {
   const { supabase } = await requireAdmin();
   await supabase.from('access_links').delete().eq('workspace_id', workspaceId).eq('email', email.toLowerCase());
   refresh(workspaceId);
+}
+
+export async function saveHashtagList(workspaceId: string, formData: FormData): Promise<Result> {
+  const { supabase } = await requireAdmin();
+  const groups = parseGroups(String(formData.get('groups') || ''));
+  const retired = parseTags(String(formData.get('retired') || ''));
+  const { error } = await supabase.from('hashtag_lists').upsert({
+    workspace_id: workspaceId, groups, retired, updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    return { error: error.message.includes('hashtag_lists') ? 'The hashtag list needs a database update first (0004_hashtag_lists.sql).' : error.message };
+  }
+  refresh(workspaceId);
+  const n = groups.reduce((a, g) => a + g.tags.length, 0);
+  return { ok: `Saved ${n} hashtag${n === 1 ? '' : 's'} in ${groups.length} group${groups.length === 1 ? '' : 's'}${retired.length ? `, ${retired.length} retired` : ''}.` };
 }
 
 export async function updateMyName(formData: FormData) {

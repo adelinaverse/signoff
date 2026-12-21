@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/action-form';
-import { cancelInvite, inviteMember, removeMember, resetAccessLink, updateMyName, updateWorkspace } from '@/lib/actions';
+import { cancelInvite, inviteMember, removeMember, resetAccessLink, saveHashtagList, updateMyName, updateWorkspace } from '@/lib/actions';
 import { CopyLink } from '@/components/copy-link';
 import { directPath, ensureAccessLinks } from '@/lib/access-links';
-import { getWorkspaceContext } from '@/lib/data';
+import { getWorkspaceContext, loadHashtagList } from '@/lib/data';
+import { formatGroups } from '@/lib/hashtags';
 import { TIMEZONES } from '@/lib/time';
 import { LogoUpload } from './logo-upload';
 
@@ -26,6 +27,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
     ...(invites ?? []).map((i) => i.email as string),
   ]);
   const linkFor = (email?: string | null) => links.find((l) => l.email === (email ?? '').toLowerCase());
+
+  const tagList = await loadHashtagList(supabase, ws);
 
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-6">
@@ -90,6 +93,28 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
             <option value="viewer">Viewer</option>
           </select>
           <button className="btn btn-primary">Add person</button>
+        </ActionForm>
+      </section>
+
+      <section className="rounded-lg border border-line bg-surface p-5">
+        <h2 className="font-semibold">Hashtags</h2>
+        <p className="hint mt-1">
+          The hashtags to use for {workspace.name}, offered first under every caption. One group per line, written as a label, a colon, then the hashtags.
+        </p>
+        <ActionForm action={saveHashtagList.bind(null, ws)} className="mt-4 space-y-4">
+          <div>
+            <label htmlFor="groups" className="label">Hashtag list</label>
+            <textarea id="groups" name="groups" rows={Math.max(5, tagList.groups.length + 2)} className="field font-mono text-sm"
+              defaultValue={formatGroups(tagList.groups)}
+              placeholder={'Brand: #YourBrand\nLocation: #Suburb #City\nTopic: #Tag #AnotherTag'} />
+          </div>
+          <div>
+            <label htmlFor="retired" className="label">Retired hashtags</label>
+            <textarea id="retired" name="retired" rows={2} className="field font-mono text-sm"
+              defaultValue={tagList.retired.join(' ')} placeholder="#TooBroad #WrongSignal" />
+            <p className="hint mt-1">Never suggested for this client, and flagged if one turns up in a caption.</p>
+          </div>
+          <button className="btn btn-primary">Save hashtags</button>
         </ActionForm>
       </section>
 

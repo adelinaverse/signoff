@@ -11,7 +11,7 @@ import { VersionHistory, type VersionView } from '@/components/version-history';
 import { CopyLink, LinkText } from '@/components/copy-link';
 import type { PersonLink } from '@/lib/access-links';
 import { HashtagPicker } from '@/components/hashtag-picker';
-import { extractHashtags, type HashtagStat } from '@/lib/hashtags';
+import { extractHashtags, type HashtagList, type HashtagStat } from '@/lib/hashtags';
 import { addMedia, deletePost, markPosted, moveMedia, removeMedia, savePost, sendForApproval, setStatus } from '@/lib/actions';
 import { checkPlatform, mediaSummary, PLATFORM_INFO, PLATFORMS } from '@/lib/platforms';
 import type { LoadedPostView } from './types';
@@ -20,7 +20,7 @@ import type { Platform } from '@/lib/types';
 
 type PState = Record<Platform, { on: boolean; caption: string; is_reel: boolean }>;
 
-export function PostEditor({ data, versions, workspace, logoUrl, userId, plannedLocal, approvers, hashtags }: {
+export function PostEditor({ data, versions, workspace, logoUrl, userId, plannedLocal, approvers, hashtags, tagList }: {
   data: LoadedPostView;
   versions: VersionView[];
   workspace: { id: string; name: string; timezone: string };
@@ -31,6 +31,8 @@ export function PostEditor({ data, versions, workspace, logoUrl, userId, planned
   approvers: PersonLink[];
   /** hashtags used in this client's other posts */
   hashtags: HashtagStat[];
+  /** the client's own hashtag list and retired hashtags */
+  tagList: HashtagList;
 }) {
   const { post, media, comments, suggestions, approvals } = data;
   const router = useRouter();
@@ -309,6 +311,7 @@ export function PostEditor({ data, versions, workspace, logoUrl, userId, planned
                     caption={platforms[p].caption}
                     onChange={(caption) => setP(p, { caption })}
                     memory={hashtags}
+                    list={tagList}
                     alsoInThisPost={chosen.filter((o) => o !== p).flatMap((o) => extractHashtags(platforms[o].caption))}
                   />
                 )}

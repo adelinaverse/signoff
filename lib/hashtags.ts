@@ -68,3 +68,34 @@ export function tallyHashtags(rows: { caption: string; post_id: string; status: 
     }))
     .sort((a, b) => (b.approved * 2 + b.posts) - (a.approved * 2 + a.posts) || b.lastUsed.localeCompare(a.lastUsed));
 }
+
+export interface HashtagGroup {
+  name: string;
+  tags: string[];
+}
+
+/** A client's own hashtag list: groups to offer first, and hashtags retired for them */
+export interface HashtagList {
+  groups: HashtagGroup[];
+  retired: string[];
+}
+
+const tidyTag = (t: string) => `#${t.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '')}`;
+const uniqueTags = (tags: string[]) => {
+  const seen = new Set<string>();
+  return tags.map(tidyTag).filter((t) => t.length > 1 && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+};
+
+/** "Brand: #OoranyaEstate" per line → groups. A line with no label goes under "Hashtags". */
+export function parseGroups(text: string): HashtagGroup[] {
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const m = line.match(/^([^#:]+):\s*(.*)$/);
+    const name = (m ? m[1] : 'Hashtags').trim();
+    const tags = uniqueTags((m ? m[2] : line).split(/[\s,]+/).filter((w) => w.replace(/^#+/, '')));
+    return { name, tags };
+  }).filter((g) => g.tags.length);
+}
+
+export const formatGroups = (groups: HashtagGroup[]) => groups.map((g) => `${g.name}: ${g.tags.join(' ')}`).join('\n');
+
+export const parseTags = (text: string) => uniqueTags(text.split(/[\s,]+/).filter((w) => w.replace(/^#+/, '')));

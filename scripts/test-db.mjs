@@ -17,6 +17,7 @@ await db.exec(stubs);
 await db.exec(fs.readFileSync(new URL('../supabase/migrations/0001_init.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../supabase/migrations/0002_access_links.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../supabase/migrations/0003_reopen_approved.sql', import.meta.url), 'utf8'));
+await db.exec(fs.readFileSync(new URL('../supabase/migrations/0004_hashtag_lists.sql', import.meta.url), 'utf8'));
 await db.exec(`grant usage on schema public, auth, storage to authenticated;
 grant all on all tables in schema public to authenticated;
 grant all on all tables in schema storage to authenticated;
@@ -87,3 +88,10 @@ console.log('reopen:', await as(owner.id, () => q(`select decide_post($1, 'chang
 console.log('approved examples after reopen:', (await q(`select 1 from learning_records where post_id = $1 and kind = 'approved_caption'`, [ready.id])).length);
 try { await as(owner.id, () => q(`select decide_post($1, 'approved')`, [ready.id])); console.log('BAD: approved a post being revised'); }
 catch (e) { console.log('cannot approve while being revised:', e.message); }
+
+// hashtag lists: the seed fills Ooranya's, only the agency can read or change them
+const [oo] = await q(`insert into workspaces (name) values ('Ooranya Estate') returning id`);
+await db.exec(fs.readFileSync(new URL('../supabase/migrations/0004_hashtag_lists.sql', import.meta.url), 'utf8').split('-- Ooranya Estate')[1].replace(/^[^\n]*\n/, ''));
+const [list] = await as(admin.id, () => q(`select groups, retired from hashtag_lists where workspace_id = $1`, [oo.id]));
+console.log('ooranya groups:', list.groups.map((g) => `${g.name} (${g.tags.length})`).join(', '), '| retired:', list.retired.length);
+console.log('client sees lists:', (await as(owner.id, () => q(`select 1 from hashtag_lists`))).length);

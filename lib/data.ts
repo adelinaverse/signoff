@@ -2,6 +2,7 @@ import 'server-only';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createClient } from './supabase/server';
+import type { HashtagList } from './hashtags';
 import type {
   Approval, CaptionSuggestion, Comment, MediaItem, MediaView, PlatformVersion, Post, PostVersion, Role, Workspace,
 } from './types';
@@ -93,4 +94,11 @@ export type LoadedPost = Awaited<ReturnType<typeof loadPost>>;
 export function displayName(p: { email: string; full_name: string | null } | null | undefined) {
   if (!p) return 'Someone';
   return p.full_name || p.email.split('@')[0];
+}
+
+/** A client's hashtag list, or an empty one (also before the 0004 migration has been run) */
+export async function loadHashtagList(supabase: Supa, workspaceId: string): Promise<HashtagList> {
+  const { data, error } = await supabase.from('hashtag_lists').select('groups, retired').eq('workspace_id', workspaceId).maybeSingle();
+  if (error || !data) return { groups: [], retired: [] };
+  return { groups: (data.groups as HashtagList['groups']) ?? [], retired: (data.retired as string[]) ?? [] };
 }
